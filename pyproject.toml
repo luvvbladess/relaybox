@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "relaybox"
+version = "0.1.0"
+description = "A small webhook outbox with durable retries"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1", "sqlalchemy>=2,<3", "psycopg[binary]>=3.2,<4",
+  "httpx>=0.27,<1", "uvicorn>=0.30,<1"
+]
+[project.optional-dependencies]
+test = ["pytest>=8,<9"]
+
+[tool.setuptools.packages.find]
+include = ["relaybox*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

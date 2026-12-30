@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: relaybox
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: local-demo-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  init:
+    build: .
+    environment: &relay-env
+      DATABASE_URL: postgresql+psycopg://relay:local-demo-password@db/relaybox
+      RELAY_API_TOKEN: local-demo-token
+      RELAY_ENDPOINTS: '{"demo":{"url":"http://receiver:8000/events","secret":"local-demo-signing-key"}}'
+    command: python -m relaybox.db
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build: .
+    environment: *relay-env
+    command: uvicorn relaybox.api:create_app --factory --host 0.0.0.0
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  worker:
+    build: .
+    environment: *relay-env
+    command: python -m relaybox.worker
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      receiver:
+        condition: service_started
+  receiver:
+    build: .
+    environment:
+      DEMO_SIGNING_SECRET: local-demo-signing-key
+    command: uvicorn relaybox.demo_receiver:app --host 0.0.0.0
+volumes:
+  pgdata:
